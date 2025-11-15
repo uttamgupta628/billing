@@ -1,0 +1,170 @@
+version: '3.8'
+
+services:
+  consul:
+    image: consul:1.15
+    container_name: consul
+    ports:
+      - "8500:8500"
+      - "8600:8600/udp"
+    command: agent -server -ui -bootstrap-expect=1 -client=0.0.0.0
+    networks:
+      - billing-network
+
+  postgres-user:
+    image: postgres:15
+    container_name: postgres-user
+    environment:
+      POSTGRES_DB: userdb
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - user-data:/var/lib/postgresql/data
+    networks:
+      - billing-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  postgres-invoice:
+    image: postgres:15
+    container_name: postgres-invoice
+    environment:
+      POSTGRES_DB: invoicedb
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5433:5432"
+    volumes:
+      - invoice-data:/var/lib/postgresql/data
+    networks:
+      - billing-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  user-service-1:
+    build:
+      context: .
+      dockerfile: apps/user-service/Dockerfile
+    container_name: user-service-1
+    environment:
+      - DATABASE_HOST=postgres-user
+      - DATABASE_PORT=5432
+      - DATABASE_USER=postgres
+      - DATABASE_PASSWORD=postgres
+      - DATABASE_NAME=userdb
+      - CONSUL_HOST=consul
+      - CONSUL_PORT=8500
+      - GRPC_PORT=50051
+      - SERVICE_INSTANCE=user-service-1
+    depends_on:
+      postgres-user:
+        condition: service_healthy
+      consul:
+        condition: service_started
+    networks:
+      - billing-network
+
+  user-service-2:
+    build:
+      context: .
+      dockerfile: apps/user-service/Dockerfile
+    container_name: user-service-2
+    environment:
+      - DATABASE_HOST=postgres-user
+      - DATABASE_PORT=5432
+      - DATABASE_USER=postgres
+      - DATABASE_PASSWORD=postgres
+      - DATABASE_NAME=userdb
+      - CONSUL_HOST=consul
+      - CONSUL_PORT=8500
+      - GRPC_PORT=50052
+      - SERVICE_INSTANCE=user-service-2
+    depends_on:
+      postgres-user:
+        condition: service_healthy
+      consul:
+        condition: service_started
+    networks:
+      - billing-network
+
+  invoice-service-1:
+    build:
+      context: .
+      dockerfile: apps/invoice-service/Dockerfile
+    container_name: invoice-service-1
+    environment:
+      - DATABASE_HOST=postgres-invoice
+      - DATABASE_PORT=5432
+      - DATABASE_USER=postgres
+      - DATABASE_PASSWORD=postgres
+      - DATABASE_NAME=invoicedb
+      - CONSUL_HOST=consul
+      - CONSUL_PORT=8500
+      - GRPC_PORT=50061
+      - SERVICE_INSTANCE=invoice-service-1
+    depends_on:
+      postgres-invoice:
+        condition: service_healthy
+      consul:
+        condition: service_started
+    networks:
+      - billing-network
+
+  invoice-service-2:
+    build:
+      context: .
+      dockerfile: apps/invoice-service/Dockerfile
+    container_name: invoice-service-2
+    environment:
+      - DATABASE_HOST=postgres-invoice
+      - DATABASE_PORT=5432
+      - DATABASE_USER=postgres
+      - DATABASE_PASSWORD=postgres
+      - DATABASE_NAME=invoicedb
+      - CONSUL_HOST=consul
+      - CONSUL_PORT=8500
+      - GRPC_PORT=50062
+      - SERVICE_INSTANCE=invoice-service-2
+    depends_on:
+      postgres-invoice:
+        condition: service_healthy
+      consul:
+        condition: service_started
+    networks:
+      - billing-network
+
+  gateway:
+    build:
+      context: .
+      dockerfile: apps/gateway/Dockerfile
+    container_name: gateway
+    ports:
+      - "3000:3000"
+    environment:
+      - CONSUL_HOST=consul
+      - CONSUL_PORT=8500
+      - JWT_SECRET=your-super-secret-jwt-key-change-in-production
+    depends_on:
+      - consul
+      - user-service-1
+      - user-service-2
+      - invoice-service-1
+      - invoice-service-2
+    networks:
+      - billing-network
+
+networks:
+  billing-network:
+    driver: bridge
+
+volumes:
+  user-data:
+  invoice-data:

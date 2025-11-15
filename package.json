@@ -1,0 +1,24 @@
+{
+  "name": "billing-platform",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "gateway": "pnpm --filter gateway start:dev",
+    "user-service": "pnpm --filter user-service start:dev",
+    "invoice-service": "pnpm --filter invoice-service start:dev",
+    "proto:gen": "protoc --plugin=./node_modules/.bin/protoc-gen-ts_proto --ts_proto_out=. proto/*.proto --ts_proto_opt=nestJs=true",
+    "docker:up": "docker-compose up -d",
+    "docker:down": "docker-compose down -v",
+    "test": "jest",
+    "test:watch": "jest --watch",
+    "test:cov": "jest --coverage"
+  },
+  "devDependencies": {
+    "@types/node": "^20.10.0",
+    "typescript": "^5.3.0",
+    "ts-proto": "^1.165.0",
+    "@types/jest": "^29.5.11",
+    "jest": "^29.7.0",
+    "ts-jest": "^29.1.1"
+  }
+}

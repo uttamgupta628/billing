@@ -1,0 +1,38 @@
+syntax = "proto3";
+
+package invoice;
+
+service InvoiceService {
+  rpc FindAll (FindAllInvoicesRequest) returns (FindAllInvoicesResponse);
+  rpc FindOne (FindOneInvoiceRequest) returns (Invoice);
+  rpc FindByUserId (FindByUserIdRequest) returns (FindAllInvoicesResponse);
+}
+
+message FindAllInvoicesRequest {
+  int32 limit = 1;
+  int32 offset = 2;
+}
+
+message FindAllInvoicesResponse {
+  repeated Invoice invoices = 1;
+  int32 total = 2;
+}
+
+message FindOneInvoiceRequest {
+  string id = 1;
+}
+
+message FindByUserIdRequest {
+  string userId = 1;
+  int32 limit = 2;
+  int32 offset = 3;
+}
+
+message Invoice {
+  string id = 1;
+  string userId = 2;
+  double amount = 3;
+  string status = 4;
+  string description = 5;
+  string createdAt = 6;
+}
